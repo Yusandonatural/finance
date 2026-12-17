@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fiscalMonths, monthEndDate, monthIndex, monthsUpTo, previousClosedMonth } from '../src/lib/fiscal';
+import { fiscalMonths, fiscalOrder, monthEndDate, monthIndex, monthsUpTo, previousClosedMonth } from '../src/lib/fiscal';
 import { pct, yen } from '../src/lib/format';
 
 describe('fiscal', () => {
@@ -15,6 +15,11 @@ describe('fiscal', () => {
     expect(previousClosedMonth(new Date('2026-09-27T03:00:00Z'), 3)).toEqual({ fy: 2026, month: 8 });
     expect(previousClosedMonth(new Date('2027-01-05T00:00:00Z'), 3)).toEqual({ fy: 2026, month: 12 });
     expect(previousClosedMonth(new Date('2027-03-31T16:00:00Z'), 3)).toEqual({ fy: 2027, month: 3 });
+  });
+  it('月の前後（年度をまたぐ・1〜2月は期の後半）', () => {
+    expect(fiscalOrder(2026, 11, 3)).toBeGreaterThan(fiscalOrder(2026, 10, 3));
+    expect(fiscalOrder(2026, 1, 3)).toBeGreaterThan(fiscalOrder(2026, 12, 3));
+    expect(fiscalOrder(2027, 3, 3)).toBeGreaterThan(fiscalOrder(2026, 2, 3));
   });
 });
 

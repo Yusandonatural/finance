@@ -58,3 +58,8 @@ export function previousClosedMonth(now: Date, startMonth: number): { fy: number
   const fy = m >= startMonth ? y : y - 1;
   return { fy, month: m };
 }
+
+/** 年度の中で何ヶ月目か（0 始まり）を通算した値。月の前後を比べるのに使う */
+export function fiscalOrder(fy: number, month: number, startMonth: number): number {
+  return fy * 12 + ((month - startMonth + 12) % 12);
+}

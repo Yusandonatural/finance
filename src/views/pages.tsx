@@ -1,7 +1,7 @@
 import type { FC } from 'hono/jsx';
 import type { Attachment, Initiative, InventoryInput, Loan } from '../db';
 import type { FreeeFiscalYear } from '../freee/types';
-import { fyLabel, lastMonth, monthLabel, monthsUpTo } from '../lib/fiscal';
+import { fiscalOrder, fyLabel, lastMonth, monthLabel, monthsUpTo, previousClosedMonth } from '../lib/fiscal';
 import { pct, signedYen, yen } from '../lib/format';
 import { raw } from 'hono/html';
 import { groupedBars, sparkline, waterfall, type WaterfallStep } from './charts';
@@ -93,8 +93,27 @@ export const ReportPage: FC<{ r: Report; periods: Period[]; fys: FreeeFiscalYear
     { label: '補正後の\n純損益', value: r.bridge.adjustedNetIncome, kind: 'total' },
   ];
   const fetched = r.meta.fetchedAt ? new Date(r.meta.fetchedAt).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+  // 締まった最新の月より前の月を見ているときは、最新の月まで取り込むボタンを出す
+  const latest = previousClosedMonth(new Date(), r.meta.fyStartMonth);
+  const behind = fiscalOrder(latest.fy, latest.month, r.meta.fyStartMonth) > fiscalOrder(r.meta.fy, r.meta.month, r.meta.fyStartMonth);
+  const latestLabel = monthLabel(latest.fy, r.meta.fyStartMonth, latest.month);
   return (
     <>
+      {behind && (
+        <div class="sync-banner" role="status">
+          <span class="sync-banner-text">
+            <strong>{latestLabel}が締まっています。</strong>
+            いま表示しているのは {monthLabel(r.meta.fy, r.meta.fyStartMonth, r.meta.month)}末の試算表です。{latestLabel}末までの数字を freee から取り込めます。
+          </span>
+          <form method="post" action="/sync/now" class="inline-form">
+            <input type="hidden" name="fy" value={String(latest.fy)} />
+            <input type="hidden" name="month" value={String(latest.month)} />
+            <button class="btn primary" type="submit">
+              {latestLabel}末まで同期
+            </button>
+          </form>
+        </div>
+      )}
       <header class="pagehead">
         <div>
           <p class="eyebrow">{fyLabel(r.meta.fy, r.meta.fyStartMonth)}</p>
@@ -110,11 +129,20 @@ export const ReportPage: FC<{ r: Report; periods: Period[]; fys: FreeeFiscalYear
         </div>
         <div class="head-actions">
           <PeriodSelect periods={periods} fy={r.meta.fy} month={r.meta.month} action="/report" fys={fys} />
+          {behind && (
+            <form method="post" action="/sync/now" class="inline-form">
+              <input type="hidden" name="fy" value={String(latest.fy)} />
+              <input type="hidden" name="month" value={String(latest.month)} />
+              <button class="btn sync-latest" type="submit" title={`${latestLabel}末までの試算表を freee から取り込みます`}>
+                {latestLabel}末まで同期
+              </button>
+            </form>
+          )}
           <form method="post" action="/sync/now" class="inline-form">
             <input type="hidden" name="fy" value={String(r.meta.fy)} />
             <input type="hidden" name="month" value={String(r.meta.month)} />
             <button class="btn" type="submit" title="この月の試算表を freee から取り直し、最新の数字にします">
-              この月を freee と同期
+              {behind ? 'この月を取り直す' : 'この月を freee と同期'}
             </button>
           </form>
           <a class="btn primary" href={`/print?${q}`} target="_blank">

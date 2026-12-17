@@ -1,5 +1,9 @@
 import type { Child, FC } from 'hono/jsx';
 import { raw } from 'hono/html';
+import { previousClosedMonth } from '../lib/fiscal';
+
+/** 締まった最新の月（前月）。月の数字は年度の始まり月によらない */
+const latestMonth = () => previousClosedMonth(new Date(), 3).month;
 
 /** 線画アイコン（24px グリッド、stroke は currentColor） */
 const ICONS: Record<string, string> = {
@@ -66,9 +70,10 @@ export const Layout: FC<{ title: string; active?: string; actor?: string; flash?
             ))}
           </nav>
           <form method="post" action="/sync/now" class="side-sync">
-            <button class="btn sync-btn" type="submit" title="締まった最新の月の試算表を freee から取り直します">
+            <button class="btn sync-btn" type="submit" title={`締まった最新の月（${latestMonth()}月）の試算表を freee から取り込みます`}>
               <Icon name="sync" />
               <span>freee と同期</span>
+              <small class="sync-month">{latestMonth()}月末まで</small>
             </button>
           </form>
           {actor && (
