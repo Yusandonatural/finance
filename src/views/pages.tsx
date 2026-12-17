@@ -103,7 +103,7 @@ export const ReportPage: FC<{ r: Report; periods: Period[]; fys: FreeeFiscalYear
         <div class="sync-banner" role="status">
           <span class="sync-banner-text">
             <strong>{latestLabel}が締まっています。</strong>
-            いま表示しているのは {monthLabel(r.meta.fy, r.meta.fyStartMonth, r.meta.month)}末の試算表です。{latestLabel}末までの数字を freee から取り込めます。
+            いま表示しているのは {monthLabel(r.meta.fy, r.meta.fyStartMonth, r.meta.month)}末の試算表です。{latestLabel}末までの数字を freee から取り込めます（Shopify の商品別売上も一緒に更新します）。
           </span>
           <form method="post" action="/sync/now" class="inline-form">
             <input type="hidden" name="fy" value={String(latest.fy)} />

@@ -218,7 +218,7 @@ app.post('/sync', async (c) => {
   }
 });
 
-// 「freee と同期」：月の指定があればその月、なければ締まった最新の月を取り直す（今期の数字はいつも取り直す）
+// 「freee・Shopify と同期」：月の指定があればその月、なければ締まった最新の月を取り直す（今期の数字はいつも取り直す）
 app.post('/sync/now', async (c) => {
   let b: Record<string, string | File> = {};
   try {
@@ -235,12 +235,26 @@ app.post('/sync/now', async (c) => {
     const startMonth = cur ? Number(cur.start_date.slice(5, 7)) : 3;
     ({ fy, month } = previousClosedMonth(new Date(), startMonth));
   }
+  const msgs: string[] = [];
+  let failed = false;
   try {
     const r = await syncMonth(c.env, fy, month, { actor: c.get('actor') });
-    flash(c, `freee と同期しました（${month}月末まで・freee API ${r.calls} 回）${r.warnings.length ? '。注意：' + r.warnings.join('、') : ''}`);
+    msgs.push(`freee と同期しました（${month}月末まで・freee API ${r.calls} 回）${r.warnings.length ? '。注意：' + r.warnings.join('、') : ''}`);
   } catch (e) {
-    flash(c, (e as Error).message, 'error');
+    failed = true;
+    msgs.push(`freee：${(e as Error).message}`);
   }
+  // Shopify の商品別売上も続けて更新する（今期は毎回取り直し、終わった年度はまだないときだけ取る）。失敗しても試算表は止めない
+  if (c.env.SHOPIFY_MCP) {
+    try {
+      const p = await syncProducts(c.env, { actor: c.get('actor') });
+      if (p.years.length) msgs.push(`Shopify の商品別売上も更新しました（${p.years.length}年度分）`);
+      if (p.failed.length) msgs.push(`Shopify は取り込めませんでした：${p.failed[0].message}`);
+    } catch (e) {
+      msgs.push(`Shopify は取り込めませんでした：${(e as Error).message}`);
+    }
+  }
+  flash(c, msgs.join('。'), failed ? 'error' : 'ok');
   return c.redirect(`/report?fy=${fy}&month=${month}`);
 });
 

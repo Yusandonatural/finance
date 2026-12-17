@@ -70,10 +70,10 @@ export const Layout: FC<{ title: string; active?: string; actor?: string; flash?
             ))}
           </nav>
           <form method="post" action="/sync/now" class="side-sync">
-            <button class="btn sync-btn" type="submit" title={`締まった最新の月（${latestMonth()}月）の試算表を freee から取り込みます`}>
+            <button class="btn sync-btn" type="submit" title={`締まった最新の月（${latestMonth()}月）の試算表を freee から、商品別売上を Shopify から取り込みます`}>
               <Icon name="sync" />
-              <span>freee と同期</span>
-              <small class="sync-month">{latestMonth()}月末まで</small>
+              <span>freee・Shopify と同期</span>
+              <small class="sync-month">試算表は{latestMonth()}月末まで</small>
             </button>
           </form>
           {actor && (
