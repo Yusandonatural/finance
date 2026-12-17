@@ -157,7 +157,7 @@
 
 - 画面「売上の内訳」（`/mix`）：freee の月次売上高を、Shopify の販売チャネル別売上で分け、残りを「Shopify 以外（freee − Shopify）」として出す。累計・構成比・前期同期・前期比つき。提出用資料にも「売上の内訳（販売チャネル別）」として月次推移の次に横向きで載る（取り込んでいなければ載らない）。
 - Shopify 側は `FROM sales SHOW net_sales, shipping_charges GROUP BY month, sales_channel`。純売上（税抜・値引きと返品を引いた後）＋配送料。保存は `channels/<fy>`（D1 版は app_meta `channels:<fy>`）。今期は毎回取り直し、前期・前々期は無いときだけ取る（`syncChannels`）。同期ボタンでも一緒に更新する。
-- 区分（`channelGroup`）：Online Store・Shop・Buy Button・SNS → オンラインストア／Draft Orders → 下書き注文（卸・請求書など）／Shopify Mobile・POS → 店頭・対面／それ以外（Shopify Claude Connector App など）→ その他のアプリ経由。
+- 区分（`channelGroup`）：Online Store・Shop・Buy Button・SNS → オンラインストア／Draft Orders と Shopify Claude Connector App（Claude から作った注文。代表の指示で卸として扱う）→ 下書き注文（卸・請求書など）／Shopify Mobile・POS → 店頭・対面／それ以外 → その他のアプリ経由。
 - 注意：freee は計上日、Shopify は注文日で月を決めるので、月によっては差（Shopify 以外）がマイナスになることがある。累計で見るのが確か。
 - 2026年3〜10月の実測：freee 17,512,457 円のうち Shopify 11,602,158 円（66.3%）、Shopify 以外 5,910,299 円（33.7%）。
 

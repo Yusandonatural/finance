@@ -18,7 +18,8 @@ describe('売上の内訳', () => {
     expect(channelGroup('Draft Orders')).toBe('draft');
     expect(channelGroup('Shopify Mobile for iPhone')).toBe('store');
     expect(channelGroup('Point of Sale')).toBe('store');
-    expect(channelGroup('Shopify Claude Connector App')).toBe('other');
+    expect(channelGroup('Shopify Claude Connector App')).toBe('draft');
+    expect(channelGroup('Some Other App')).toBe('other');
   });
 
   it('ShopifyQL の応答を読む（行が配列でもオブジェクトでも）', () => {

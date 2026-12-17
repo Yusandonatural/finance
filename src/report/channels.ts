@@ -11,14 +11,15 @@ export type ChannelGroupKey = 'online' | 'draft' | 'store' | 'other';
 
 export const CHANNEL_GROUPS: { key: ChannelGroupKey; label: string; note: string }[] = [
   { key: 'online', label: 'オンラインストア', note: '自社サイト・Shop アプリ・SNS から入った注文' },
-  { key: 'draft', label: '下書き注文（卸・請求書など）', note: '管理画面で作った注文' },
+  { key: 'draft', label: '下書き注文（卸・請求書など）', note: '管理画面や Claude から作った注文' },
   { key: 'store', label: '店頭・対面', note: 'iPhone・POS で受けた注文' },
   { key: 'other', label: 'その他のアプリ経由', note: '上のどれにも当たらない販売チャネル' },
 ];
 
 export function channelGroup(name: string): ChannelGroupKey {
   const n = name.trim();
-  if (/^draft orders?$/i.test(n)) return 'draft';
+  // Claude から作った注文（Shopify Claude Connector App）も、管理画面の下書き注文と同じ扱いにする
+  if (/^draft orders?$/i.test(n) || /claude/i.test(n)) return 'draft';
   if (/point of sale|\bpos\b|shopify mobile/i.test(n)) return 'store';
   if (/online store|^shop$|buy button|facebook|instagram|google|youtube|tiktok|pinterest|line/i.test(n)) return 'online';
   return 'other';
