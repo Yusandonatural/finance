@@ -1,8 +1,9 @@
 import type { Env } from '../env';
-import { audit, listFiscalYears, listProductYears, saveProductYear } from '../db';
+import { audit, listChannelYears, listFiscalYears, listProductYears, saveChannelYear, saveProductYear } from '../db';
 import type { FreeeFiscalYear } from '../freee/types';
 import type { ProductYear } from '../report/products';
-import { fetchProductSales } from './client';
+import { fetchChannelSales, fetchProductSales } from './client';
+import type { ChannelYear } from '../report/channels';
 
 export interface ProductSyncResult {
   years: number[];
@@ -62,5 +63,41 @@ export async function syncProducts(env: Env, opts: { force?: boolean; actor?: st
     }
   }
   await audit(env, opts.actor ?? 'system', 'sync_products', result);
+  return result;
+}
+
+/**
+ * 売上の内訳用：Shopify の月・販売チャネル別の売上を取り込む。
+ * 今期は毎回取り直し、前期と前々期はまだないとき（または途中までのとき）だけ取る。
+ */
+export async function syncChannels(env: Env, opts: { force?: boolean; actor?: string } = {}): Promise<ProductSyncResult> {
+  const today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  let fys = await listFiscalYears(env);
+  if (!fys.length) fys = fallbackYears(today);
+  const have = new Map((await listChannelYears(env)).map((y) => [y.fy, y]));
+  const result: ProductSyncResult = { years: [], skipped: 0, failed: [] };
+  const fetchedAt = new Date().toISOString();
+  const targets = fys
+    .filter((x) => x.start_date <= today)
+    .sort((a, b) => b.fy - a.fy)
+    .slice(0, 3);
+  for (const f of targets) {
+    const complete = f.end_date < today;
+    if (complete && have.get(f.fy)?.complete && !opts.force) {
+      result.skipped++;
+      continue;
+    }
+    const until = complete ? f.end_date : today;
+    try {
+      const rows = await fetchChannelSales(env, f.start_date, until);
+      const y: ChannelYear = { fy: f.fy, start: f.start_date, until, complete, rows, fetched_at: fetchedAt };
+      await saveChannelYear(env, y);
+      result.years.push(f.fy);
+    } catch (err) {
+      result.failed.push({ fy: f.fy, message: (err as Error).message.slice(0, 200) });
+      if (!/エラーを返しました/.test((err as Error).message)) break;
+    }
+  }
+  await audit(env, opts.actor ?? 'system', 'sync_channels', result);
   return result;
 }

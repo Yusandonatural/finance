@@ -36,10 +36,11 @@ import {
   updatePackageSubmission,
   upsertFiscalYears,
   listProductYears,
+  listChannelYears,
   type Initiative,
 } from './db';
 import { authorizeUrl, exchangeCode, saveToken, tokenStatus } from './freee/oauth';
-import { monthsUpTo, previousClosedMonth } from './lib/fiscal';
+import { monthLabel, monthsUpTo, previousClosedMonth } from './lib/fiscal';
 import { randomToken } from './lib/crypto';
 import { buildReport } from './report/assemble';
 import type { InvCat, Method } from './report/types';
@@ -52,7 +53,9 @@ import { ClosingsPage } from './views/closings';
 import { normalizeYears } from './report/closings';
 import { normalizeMetric, normalizeTop, productTrend } from './report/products';
 import { ProductsPage } from './views/products';
-import { syncProducts } from './shopify/sync';
+import { syncChannels, syncProducts } from './shopify/sync';
+import { salesMix } from './report/channels';
+import { SalesMixPage } from './views/channels';
 import { buildTargetView, targetKeys } from './report/targets';
 import * as demo from './demo/fixtures';
 
@@ -145,10 +148,12 @@ async function packageData(env: Env, fy: number, month: number): Promise<Package
   // 目標は、この試算表と同じ月までの実績で進み具合を出す
   const hasTargets = Object.keys(saved.values).length > 0 || !!saved.note;
   const targets = hasTargets ? { rows: buildTargetView(fy, priorPl, report, saved.values).rows, note: saved.note } : null;
-  const [closingDocs, years, productYears] = await Promise.all([listClosingAttachments(env), getMeta(env, 'compare_years'), listProductYears(env)]);
+  const [closingDocs, years, productYears, channelYears] = await Promise.all([listClosingAttachments(env), getMeta(env, 'compare_years'), listProductYears(env), listChannelYears(env)]);
   // 売れ筋商品は、提出用では上位10商品の売上で載せる（今期の途中の列は含めない）
   const products = productYears.length ? productTrend(productYears.filter((y) => y.complete), normalizeYears(years), 10, 'sales') : null;
-  return { report, initiatives, attachments, loans, targets, closingDocs, compareYears: normalizeYears(years), products: products?.rows.length ? products : null };
+  // 売上の内訳（freee × Shopify の販売チャネル）。Shopify を取り込んでいなければ載せない
+  const mix = report.pl.length ? salesMix(report, channelYears.find((y) => y.fy === fy), channelYears.find((y) => y.fy === fy - 1)) : null;
+  return { report, initiatives, attachments, loans, targets, closingDocs, compareYears: normalizeYears(years), products: products?.rows.length ? products : null, mix };
 }
 
 // ---------- pages ----------
@@ -248,8 +253,10 @@ app.post('/sync/now', async (c) => {
   if (c.env.SHOPIFY_MCP) {
     try {
       const p = await syncProducts(c.env, { actor: c.get('actor') });
-      if (p.years.length) msgs.push(`Shopify の商品別売上も更新しました（${p.years.length}年度分）`);
-      if (p.failed.length) msgs.push(`Shopify は取り込めませんでした：${p.failed[0].message}`);
+      const ch = p.failed.length && !p.years.length ? null : await syncChannels(c.env, { actor: c.get('actor') });
+      if (p.years.length) msgs.push(`Shopify の売上も更新しました（商品別 ${p.years.length}年度分${ch?.years.length ? `・販売チャネル別 ${ch.years.length}年度分` : ''}）`);
+      const fail = p.failed[0] ?? ch?.failed[0];
+      if (fail) msgs.push(`Shopify は取り込めませんでした：${fail.message}`);
     } catch (e) {
       msgs.push(`Shopify は取り込めませんでした：${(e as Error).message}`);
     }
@@ -534,6 +541,38 @@ app.post('/closings/sync', async (c) => {
 });
 
 // ---------- 売れ筋商品（Shopify） ----------
+// ---------- 売上の内訳（freee × Shopify） ----------
+async function mixFor(env: Env, fy: number, month: number) {
+  const [{ report }, years] = await Promise.all([reportFor(env, fy, month), listChannelYears(env)]);
+  const cur = years.find((y) => y.fy === fy);
+  const prev = years.find((y) => y.fy === fy - 1);
+  return { report, mix: report.pl.length ? salesMix(report, cur, prev) : null, fetchedAt: cur?.fetched_at ?? null };
+}
+
+app.get('/mix', async (c) => {
+  const period = await resolvePeriod(c);
+  const f = takeFlash(c);
+  const r = period ? await mixFor(c.env, period.fy, period.month) : null;
+  const title = r ? `${monthLabel(r.report.meta.fy, r.report.meta.fyStartMonth, r.report.meta.month)}末` : '';
+  return c.html(
+    <Layout title="売上の内訳" active="/mix" actor={c.get('actor')} {...f}>
+      <SalesMixPage mix={r?.mix ?? null} connected={!!c.env.SHOPIFY_MCP} fetchedAt={r?.fetchedAt ?? null} monthTitle={title} hasReport={!!r?.report.pl.length} />
+    </Layout>,
+  );
+});
+
+app.post('/mix/sync', async (c) => {
+  try {
+    const r = await syncChannels(c.env, { actor: c.get('actor') });
+    const parts = [`Shopify の販売チャネル別売上を取り込みました（${r.years.length}年度分）`];
+    if (r.failed.length) parts.push(`取り込めなかった年度：${r.failed.map((f) => `${f.fy}年度（${f.message}）`).join('、')}`);
+    flash(c, parts.join('。'), r.failed.length && !r.years.length ? 'error' : 'ok');
+  } catch (e) {
+    flash(c, (e as Error).message, 'error');
+  }
+  return c.redirect('/mix');
+});
+
 app.get('/products', async (c) => {
   const [years, n, top, metric] = await Promise.all([listProductYears(c.env), getMeta(c.env, 'compare_years'), getMeta(c.env, 'products_top'), getMeta(c.env, 'products_metric')]);
   const view = { n: normalizeYears(n), top: normalizeTop(top), metric: normalizeMetric(metric) };

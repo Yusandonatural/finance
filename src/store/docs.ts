@@ -12,6 +12,7 @@
  *   targets/<fy>                  今期の目標
  *   closings/<fy>                 過去の決算の要約
  *   products/<fy>                 Shopify の商品別売上（年度ごと）
+ *   channels/<fy>                 Shopify の月・販売チャネル別売上（売上の内訳用）
  * 1文書は 256 KiB まで、全体で 25,000 文書まで。
  */
 import type { Env } from '../env';
@@ -21,6 +22,7 @@ import type { InvCat, Method } from '../report/types';
 import { closingSummary } from '../report/closings';
 import type { PastFy } from '../report/types';
 import type { ProductYear } from '../report/products';
+import type { ChannelYear } from '../report/channels';
 import { assembleBundle, endMonthOf, startMonthOf, type Attachment, type Initiative, type InventoryInput, type Loan, type PackageRow, type SnapshotKind, type SnapshotRow } from '../db';
 
 type Doc = Record<string, any>;
@@ -245,6 +247,13 @@ export async function saveProductYear(env: Env, y: ProductYear): Promise<void> {
 }
 export async function listProductYears(env: Env): Promise<ProductYear[]> {
   return ((await list(env, 'products')) as ProductYear[]).sort((a, b) => a.fy - b.fy);
+}
+
+export async function saveChannelYear(env: Env, y: ChannelYear): Promise<void> {
+  await write(env, `channels/${y.fy}`, y as unknown as Doc);
+}
+export async function listChannelYears(env: Env): Promise<ChannelYear[]> {
+  return ((await list(env, 'channels')) as ChannelYear[]).sort((a, b) => a.fy - b.fy);
 }
 
 // ---------- audit ----------

@@ -7,6 +7,7 @@ import * as docs from './store/docs';
 import { closingSummary } from './report/closings';
 import type { PastFy } from './report/types';
 import type { ProductYear } from './report/products';
+import type { ChannelYear } from './report/channels';
 
 export type SnapshotKind = 'pl3' | 'cr3' | 'bs3' | 'pl_fy' | 'cr_fy' | 'bs_fy';
 
@@ -287,6 +288,16 @@ export async function listProductYears(env: Env): Promise<ProductYear[]> {
   if (env.DOCS) return (docs.listProductYears as (...a: unknown[]) => any)(...arguments);
   const r = await env.DB.prepare("SELECT value FROM app_meta WHERE key LIKE 'products:%'").all<{ value: string }>();
   return r.results.map((x) => JSON.parse(x.value) as ProductYear).sort((a, b) => a.fy - b.fy);
+}
+
+export async function saveChannelYear(env: Env, y: ChannelYear): Promise<void> {
+  if (env.DOCS) return (docs.saveChannelYear as (...a: unknown[]) => any)(...arguments);
+  await setMeta(env, `channels:${y.fy}`, JSON.stringify(y));
+}
+export async function listChannelYears(env: Env): Promise<ChannelYear[]> {
+  if (env.DOCS) return (docs.listChannelYears as (...a: unknown[]) => any)(...arguments);
+  const r = await env.DB.prepare("SELECT value FROM app_meta WHERE key LIKE 'channels:%'").all<{ value: string }>();
+  return r.results.map((x) => JSON.parse(x.value) as ChannelYear).sort((a, b) => a.fy - b.fy);
 }
 
 /** 過去の決算書（全年度） */

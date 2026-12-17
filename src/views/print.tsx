@@ -12,7 +12,9 @@ import { parseNote, type NoteBlock } from '../report/note';
 import { SummaryDoc } from './summary';
 import { fiveYearCompare } from '../report/closings';
 import { raw } from 'hono/html';
-import { groupedBars, waterfall } from './charts';
+import { groupedBars, stackedBars, waterfall } from './charts';
+import { MIX_NOTE, MixLegend, SalesMixTable } from './channels';
+import type { SalesMix } from '../report/channels';
 import { fyLabel } from '../lib/fiscal';
 import { pct, signedYen } from '../lib/format';
 import type { TargetRow } from '../report/targets';
@@ -30,6 +32,8 @@ export interface PackageData {
   compareYears?: number;
   /** 売れ筋商品の推移（Shopify、上位10商品）。取り込んでいなければ null */
   products?: ProductTrend | null;
+  /** 売上の内訳（freee の売上高を Shopify の販売チャネルで分けたもの）。取り込んでいなければ null */
+  mix?: SalesMix | null;
 }
 
 const TARGET_STATUS = {
@@ -143,6 +147,7 @@ export const PrintView: FC<{ data: PackageData; version: number | null; createdA
       ['cr', '製造原価報告書（累計・3期比較）'],
       ['bs', '貸借対照表'],
       ['monthly', '月次推移'],
+      data.mix ? ['mix', '売上の内訳（販売チャネル別）'] : null,
       ['inventory', '月末棚卸の見積と補正'],
       ['loans', '借入金明細'],
       tg ? ['targets', '今期の目標'] : null,
@@ -280,6 +285,21 @@ export const PrintView: FC<{ data: PackageData; version: number | null; createdA
           </div>
           <MonthlyTable r={r} />
         </Page>
+        {data.mix && (
+          <Page title="売上の内訳（販売チャネル別）" no={no('mix')} cls="landscape">
+            <p class="sub">
+              単位：円　{monthLabel(m.fy, m.fyStartMonth, m.fyStartMonth)}〜{m.month}月。Shopify は {Number(data.mix.shopifyUntil.slice(5, 7))}/{Number(data.mix.shopifyUntil.slice(8, 10))} まで取込
+            </p>
+            <figure class="mix-figure">
+              <figcaption>
+                月別の売上の内訳 <MixLegend m={data.mix} />
+              </figcaption>
+              {raw(stackedBars(data.mix.months.map((x) => x.label), [...data.mix.groups.map((g) => ({ name: g.label, cls: `mix-${g.key}`, values: g.values })), { name: 'Shopify 以外', cls: 'mix-rest', values: data.mix.rest.map((v) => v ?? 0) }], '月別の売上の内訳', 210))}
+            </figure>
+            <SalesMixTable m={data.mix} />
+            <p class="sub">{MIX_NOTE}</p>
+          </Page>
+        )}
         <Page title="月末棚卸の見積と補正" no={no('inventory')}>
           <h3>月末棚卸</h3>
           <InventoryTable r={r} />

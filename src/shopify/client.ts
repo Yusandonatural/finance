@@ -4,6 +4,7 @@
  */
 import type { Env } from '../env';
 import { parseProductRows, type ProductItem } from '../report/products';
+import { parseChannelRows, type ChannelRow } from '../report/channels';
 
 export class ShopifyError extends Error {}
 
@@ -37,4 +38,11 @@ export async function fetchProductSales(env: Env, since: string, until: string):
   if (!/^\d{4}-\d{2}-\d{2}$/.test(since) || !/^\d{4}-\d{2}-\d{2}$/.test(until)) throw new ShopifyError('期間の指定が正しくありません');
   const p = await shopifyQuery(env, `FROM sales SHOW net_sales, quantity_ordered GROUP BY product_title SINCE ${since} UNTIL ${until} ORDER BY net_sales DESC LIMIT 1000`);
   return parseProductRows(p);
+}
+
+/** 期間（YYYY-MM-DD、両端を含む）の月・販売チャネル別の純売上と配送料 */
+export async function fetchChannelSales(env: Env, since: string, until: string): Promise<ChannelRow[]> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(since) || !/^\d{4}-\d{2}-\d{2}$/.test(until)) throw new ShopifyError('期間の指定が正しくありません');
+  const p = await shopifyQuery(env, `FROM sales SHOW net_sales, shipping_charges GROUP BY month, sales_channel SINCE ${since} UNTIL ${until} ORDER BY month ASC LIMIT 1000`);
+  return parseChannelRows(p);
 }

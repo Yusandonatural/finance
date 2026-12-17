@@ -167,3 +167,54 @@ export function sparkline(values: (number | null)[], ariaLabel: string): string 
   const zero = min < 0 && max > 0 ? `<line class="spark-zero" x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}"/>` : '';
   return `<svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ariaLabel)}">${zero}<path d="${d}"/><circle cx="${x(last[0])}" cy="${y(last[1])}" r="3.2"/></svg>`;
 }
+
+export interface StackSeries {
+  name: string;
+  cls: string;
+  values: number[];
+}
+
+/** 積み上げ棒（正の値は上へ、負の値は下へ積む）。棒の上に合計を出す */
+export function stackedBars(categories: string[], series: StackSeries[], ariaLabel: string, height = 250): string {
+  const W = 520;
+  const H = height;
+  const m = { t: 24, r: 6, b: 28, l: 50 };
+  const iw = W - m.l - m.r;
+  const ih = H - m.t - m.b;
+  const pos = categories.map((_, i) => series.reduce((s, x) => s + Math.max(0, x.values[i] ?? 0), 0));
+  const neg = categories.map((_, i) => series.reduce((s, x) => s + Math.min(0, x.values[i] ?? 0), 0));
+  const { lo, hi, ticks } = scaleDomain([...pos, ...neg]);
+  const y = (v: number) => m.t + ((hi - v) / (hi - lo)) * ih;
+  const band = iw / Math.max(categories.length, 1);
+  const barW = Math.min(30, band * 0.6);
+  const parts: string[] = [];
+  parts.push(`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(ariaLabel)}" preserveAspectRatio="xMidYMid meet">`);
+  for (const t of ticks) {
+    const yy = y(t);
+    parts.push(`<line class="${t === 0 ? 'axis-zero' : 'grid'}" x1="${m.l}" x2="${W - m.r}" y1="${yy}" y2="${yy}"/>`);
+    parts.push(`<text class="tick" x="${m.l - 8}" y="${yy + 4}" text-anchor="end">${esc(compactYen(t))}</text>`);
+  }
+  categories.forEach((cat, i) => {
+    const x = m.l + band * i + (band - barW) / 2;
+    let up = 0;
+    let down = 0;
+    for (const s of series) {
+      const v = s.values[i] ?? 0;
+      if (!v) continue;
+      const from = v > 0 ? up : down;
+      const to = from + v;
+      if (v > 0) up = to;
+      else down = to;
+      const top = Math.min(y(from), y(to));
+      const h = Math.abs(y(from) - y(to));
+      if (h >= 0.5) parts.push(`<rect class="bar ${s.cls}" x="${x}" y="${top}" width="${barW}" height="${h}"/>`);
+    }
+    const total = series.reduce((s, x) => s + (x.values[i] ?? 0), 0);
+    parts.push(`<text class="dlabel" x="${x + barW / 2}" y="${y(up) - 6}" text-anchor="middle">${esc(compactYen(total))}</text>`);
+    parts.push(`<text class="tick" x="${m.l + band * i + band / 2}" y="${H - 8}" text-anchor="middle">${esc(cat)}</text>`);
+    const tip = [`<b>${esc(cat)}</b>　計 <b>${esc(yen(total))}</b>`, ...series.map((s) => `<span class="sw ${s.cls}"></span>${esc(s.name)} <b>${esc(yen(s.values[i] ?? 0))}</b>`)].join('<br>');
+    parts.push(`<rect class="hit" x="${m.l + band * i}" y="${m.t}" width="${band}" height="${ih}" data-tip="${esc(tip)}"/>`);
+  });
+  parts.push('</svg>');
+  return parts.join('');
+}

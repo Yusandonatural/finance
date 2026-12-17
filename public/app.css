@@ -414,3 +414,13 @@ p.note { margin: 12px 0 0; color: var(--muted); font-size: 12px; line-height: 1.
   .side-sync .sync-btn span, .side-sync .sync-month { display: none; }
   .side-sync .sync-btn { width: auto; padding: 0 10px; }
 }
+
+/* 売上の内訳 */
+.chart .bar.mix-online, .sw.mix-online { fill: var(--series-cur); background: var(--series-cur); }
+.chart .bar.mix-draft, .sw.mix-draft { fill: var(--series-prev); background: var(--series-prev); }
+.chart .bar.mix-store, .sw.mix-store { fill: #4f8fa6; background: #4f8fa6; }
+.chart .bar.mix-other, .sw.mix-other { fill: #9a83b8; background: #9a83b8; }
+.chart .bar.mix-rest, .sw.mix-rest { fill: #b5b9b2; background: #b5b9b2; }
+table.fin.mix td.name { white-space: nowrap; }
+.mix-channels { margin: 6px 0 0; padding-left: 18px; color: var(--ink-2); font-size: 12.5px; line-height: 1.7; }
+.mix-chart { max-width: 860px; }
